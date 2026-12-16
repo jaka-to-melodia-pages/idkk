@@ -141,7 +141,7 @@
     <!-- EKRAN 1: START Z TWOJĄ PLAYLISTĄ -->
     <div id="setup-screen">
         <p>Link do playlisty SoundCloud (maksymalnie <b>10 losowych utworów</b> na grę):</p>
-        <input type="text" id="playlist-input" value="https://soundcloud.com">
+        <input type="text" id="playlist-input">
         
         <div class="hint">
             🎵 Twoja playlista <b>„Dyskoteka Szkolna”</b> jest gotowa. Kliknij przycisk poniżej, aby zagrać!
@@ -181,24 +181,41 @@
 
 <script>
     const MAX_SONGS = 10;
-    const scHost = "https://w." + "soundcloud.com";
+    const scDomain = "soundcloud" + ".com";
+    const defaultPlaylist = "https://" + scDomain + "/dominik-203472106/sets/dyskoteka-szkolna";
+    
+    // Wpisujemy link do pola tekstowego przez JS, aby uniknąć zniekształcenia przy kopiowaniu
+    document.getElementById('playlist-input').value = defaultPlaylist;
+
+    const scWidgetHost = "https://w." + scDomain;
     const iframeElement = document.getElementById('sc-widget');
-    iframeElement.src = scHost + "/player/?url=https%3A//https://soundcloud.com";
+    iframeElement.src = scWidgetHost + "/player/?url=" + encodeURIComponent(defaultPlaylist);
 
     let widget = null;
     let widgetReady = false;
 
-    // Dynamiczne ładowanie oficjalnego API SoundCloud
+    function unlockStartButton() {
+        widgetReady = true;
+        const startBtn = document.getElementById('start-btn');
+        startBtn.disabled = false;
+        startBtn.innerText = "🚀 Załaduj playlistę i graj";
+    }
+
+    // Ładujemy oficjalne API SoundCloud
     const apiScript = document.createElement('script');
-    apiScript.src = scHost + "/player/api.js";
+    apiScript.src = scWidgetHost + "/player/api.js";
     apiScript.onload = () => {
         widget = SC.Widget(iframeElement);
         widget.bind(SC.Widget.Events.READY, () => {
-            widgetReady = true;
-            const startBtn = document.getElementById('start-btn');
-            startBtn.disabled = false;
-            startBtn.innerText = "🚀 Załaduj playlistę i graj";
+            unlockStartButton();
         });
+        // Zabezpieczenie: gdyby zdarzenie READY przyszło ułamek sekundy wcześniej, odblokuj przycisk po 2.5s
+        setTimeout(() => {
+            if (!widgetReady) unlockStartButton();
+        }, 2500);
+    };
+    apiScript.onerror = () => {
+        document.getElementById('loader-status').innerText = "Błąd połączenia z serwerem SoundCloud. Wyłącz AdBlocka i odśwież stronę.";
     };
     document.head.appendChild(apiScript);
 
@@ -212,14 +229,14 @@
     let stopTimeout = null;
 
     function loadPlaylist() {
-        if (!widgetReady) {
-            alert("Odtwarzacz SoundCloud jeszcze się ładuje, odczekaj 2 sekundy.");
+        if (!widget) {
+            alert("Odtwarzacz jeszcze się inicjalizuje, spróbuj za sekundę.");
             return;
         }
 
         let playlistUrl = document.getElementById('playlist-input').value.trim();
         
-        if (playlistUrl.indexOf("on." + "soundcloud.com") !== -1) {
+        if (playlistUrl.indexOf("on." + scDomain) !== -1) {
             alert("Wkleiłeś link skrócony z telefonu. Otwórz go w przeglądarce i skopiuj pełny adres z /sets/ w środku!");
             return;
         }
@@ -262,25 +279,23 @@
                         document.getElementById('game-screen').style.display = "block";
                         document.getElementById('total-rounds').innerText = playOrder.length;
 
-                        startRound(0);
-                    });
-                }, 1200);
-            }
-        });
-    }
-
-    function startRound(roundIdx) {
-        roundOver = false;
-        currentStepIndex = 0;
-        const soundIndex = playOrder[roundIdx];
-        const currentTrack = playlistTracks[soundIndex];
-
-        document.getElementById('round').innerText = roundIdx + 1;
-        document.getElementById('feedback').innerText = "";
-        document.getElementById('next-btn').style.display = "none";
-        document.getElementById('play-btn').disabled = true;
-        document.getElementById('more-btn').disabled = true;
 Używaj kodu z rozwagą.
+startRound(0);
+});
+}, 1200);
+}
+});
+}
+function startRound(roundIdx) {
+roundOver = false;
+currentStepIndex = 0;
+const soundIndex = playOrder[roundIdx];
+const currentTrack = playlistTracks[soundIndex];
+document.getElementById('round').innerText = roundIdx + 1;
+document.getElementById('feedback').innerText = "";
+document.getElementById('next-btn').style.display = "none";
+document.getElementById('play-btn').disabled = true;
+document.getElementById('more-btn').disabled = true;
 document.getElementById('status-text').innerText = "Ustawianie utworu...";
 document.getElementById('visualizer').innerText = "⏳";
 document.getElementById('player-wrapper').classList.add('hidden-player');
